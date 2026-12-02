@@ -13,6 +13,7 @@ import {
 import { findActiveReservationByPlate } from "@/lib/vehicle-plate-lookup";
 import { sendBookingConfirmation } from "@/lib/email";
 import { getParkSettings } from "@/lib/park-settings";
+import { refreshDailyReportAfterSucceededPayment } from "@/lib/admin-metrics";
 
 export const dynamic = "force-dynamic";
 
@@ -138,6 +139,7 @@ export async function POST(request: Request) {
         period_check_in: body.check_in,
         period_check_out: body.check_out,
       });
+      await refreshDailyReportAfterSucceededPayment(supabase, new Date());
     }
 
     const totals = await syncReservationPaymentState(supabase, reservation.id);

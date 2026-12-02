@@ -4,6 +4,7 @@ import { getAdminUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ADMIN_PAYMENT_METHODS } from "@/lib/admin-payment-methods";
 import { syncReservationPaymentState } from "@/lib/admin-reservation-payments";
+import { refreshDailyReportAfterSucceededPayment } from "@/lib/admin-metrics";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +74,7 @@ export async function POST(
     }
 
     const totals = await syncReservationPaymentState(supabase, id);
+    await refreshDailyReportAfterSucceededPayment(supabase, new Date());
 
     return NextResponse.json({
       success: true,

@@ -17,6 +17,7 @@ import { maybeSendPreArrivalAfterFullPayment } from "@/lib/balance-payment";
 import { saveMoloniPaymentSync } from "@/lib/moloni-kv";
 import { isMissingColumnError } from "@/lib/schema-errors";
 import { issueMoloniInvoiceFromCheckout } from "@/lib/moloni-invoice";
+import { refreshDailyReportAfterSucceededPayment } from "@/lib/admin-metrics";
 import type Stripe from "stripe";
 
 export const dynamic = "force-dynamic";
@@ -368,6 +369,9 @@ export async function POST(request: Request) {
         console.error("Stripe webhook: could not store Moloni error:", persistError);
       }
     }
+
+    // Keep the Lisbon calendar-day PDF in sync (cash/transfer path does the same).
+    await refreshDailyReportAfterSucceededPayment(supabase, new Date());
   }
 
   if (event.type === "checkout.session.expired") {

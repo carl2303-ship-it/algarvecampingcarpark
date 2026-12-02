@@ -549,6 +549,35 @@ export function previousLisbonCalendarDay(at: Date = new Date()): string {
   return addDays(lisbonCalendarDay(at), -1);
 }
 
+/**
+ * After a succeeded payment: rebuild that Lisbon calendar day's PDF so the
+ * archive never stays stale when reception records cash/transfer or Stripe pays.
+ * Failures are logged but never block the payment itself.
+ *
+ * Guarantee going forward:
+ * - Payment on day D → appears in day D's PDF (regenerated now if a PDF already existed).
+ * - Cron ~13h force-rebuilds yesterday so day D is sealed complete the next day.
+ */
+export async function refreshDailyReportAfterSucceededPayment(
+  supabase: SupabaseClient,
+  paymentCreatedAt: string | Date = new Date()
+): Promise<void> {
+  const at =
+    paymentCreatedAt instanceof Date ? paymentCreatedAt : new Date(paymentCreatedAt);
+  const reportDate = lisbonCalendarDay(at);
+  try {
+    await generateAndStoreDailyPaymentReport(supabase, {
+      force: true,
+      reportDate,
+    });
+  } catch (error) {
+    console.error(
+      `Daily PDF refresh failed for ${reportDate} after payment:`,
+      error instanceof Error ? error.message : error
+    );
+  }
+}
+
 export async function generateAndStoreDailyPaymentReport(
   supabase: SupabaseClient,
   options?: {

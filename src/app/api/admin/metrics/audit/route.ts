@@ -8,7 +8,8 @@ import { getAdminUser } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 // Full-history audit can paginate many payments + regenerate PDFs.
-export const maxDuration = 60;
+// Repair can regenerate many historical Lisbon days in one request.
+export const maxDuration = 300;
 
 export async function GET() {
   const user = await getAdminUser();

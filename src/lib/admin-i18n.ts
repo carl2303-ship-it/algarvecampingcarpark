@@ -253,7 +253,7 @@ export const adminT = {
     emptyClients: "Aucun client sur cette période.",
     pdfTitle: "PDF quotidien des transactions",
     pdfHint:
-      "Le cron 13h (Lisbonne) archive la veille. « Générer maintenant » recalcule le jour civil d'aujourd'hui (espèces, virements, Stripe, etc.).",
+      "Chaque paiement succeeded entre dans le PDF du jour civil (Lisbonne). Un nouveau paiement régénère ce PDF tout de suite ; le cron ~13h referme définitivement la veille. Ainsi rien n'est perdu entre le PDF du jour et celui du lendemain.",
     pdfGenerateNow: "Générer maintenant",
     pdfGenerated: "PDF du jour régénéré ({count} transaction(s)).",
     pdfAlreadyExists: "Le PDF du jour (calendrier Lisbonne) existe déjà.",

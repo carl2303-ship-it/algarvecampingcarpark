@@ -29,7 +29,9 @@ export default async () => {
     });
   }
 
-  const endpoint = `${baseUrl.replace(/\/$/, "")}/api/cron/daily-payments-pdf`;
+  // force=1 (default on the route) rebuilds yesterday so any payment that landed
+  // after an early same-day PDF still appears in yesterday's sealed archive.
+  const endpoint = `${baseUrl.replace(/\/$/, "")}/api/cron/daily-payments-pdf?force=1`;
   console.log("daily-payments-pdf scheduled: calling", endpoint);
 
   const response = await fetch(endpoint, {

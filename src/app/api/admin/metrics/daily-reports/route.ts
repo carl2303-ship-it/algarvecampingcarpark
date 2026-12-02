@@ -31,9 +31,10 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json().catch(() => ({}));
-    // Default: today's Lisbon calendar day; reuse if it already exists.
-    // Pass force:true or report_date to regenerate / backfill a specific day.
-    const force = Boolean(body?.force);
+    // Default: today's Lisbon calendar day, always rebuild so late cash/transfers
+    // of the same day are never locked out of the archive PDF.
+    // Pass force:false only to skip when a report already exists.
+    const force = body?.force === false ? false : true;
     const reportDate =
       typeof body?.report_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.report_date)
         ? body.report_date
