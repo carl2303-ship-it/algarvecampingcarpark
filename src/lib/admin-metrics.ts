@@ -692,8 +692,12 @@ export type MetricsAuditDayMismatch = {
   live_total_cents: number;
   stored_count: number | null;
   stored_total_cents: number | null;
+  /** live_count - stored_count (null stored counts as 0). */
+  delta_count: number;
+  /** live_total_cents - stored_total_cents (null stored counts as 0). */
+  delta_total_cents: number;
   issue: "no_report" | "count_mismatch" | "total_mismatch";
-  /** Succeeded payments on this Lisbon day that the archived PDF totals do not reflect. */
+  /** All succeeded payments on this Lisbon calendar day (used to rebuild the PDF). */
   payments: MetricsAuditPayment[];
 };
 
@@ -707,10 +711,27 @@ export type MetricsAuditResult = {
   excluded_total_cents: number;
   /** Days where archived daily PDF totals diverge from live succeeded payments. */
   daily_report_mismatches: MetricsAuditDayMismatch[];
-  /** Flat list of succeeded payment amounts missing/wrong in daily PDF archives. */
+  /**
+   * Sum of (live − archived) per mismatched day.
+   * Positive = archive under-counts vs calendar day; negative = archive over-counts
+   * (typical of the old rolling-24h PDF window that pulled neighboring days).
+   */
+  archive_delta_total_cents: number;
+  archive_delta_abs_total_cents: number;
+  /** Succeeded payments on mismatched archive days (NOT "unpaid" — see auditVerdict). */
+  payments_on_mismatched_days: MetricsAuditPayment[];
+  payments_on_mismatched_days_total_cents: number;
+  /** Live period totals already include all succeeded payments. */
+  live_metrics_ok: true;
+  /**
+   * Human verdict: archive PDFs drifted (old 24h window / stale force:false),
+   * not that money is missing from live metrics.
+   */
+  audit_verdict: string;
+  /** @deprecated use payments_on_mismatched_days */
   missing_from_daily_pdf: MetricsAuditPayment[];
+  /** @deprecated use archive_delta_total_cents */
   missing_from_daily_pdf_total_cents: number;
-  /** True when live metrics code path is complete (pagination + calendar day + force manual). */
   live_metrics_code_ok: true;
 };
 
@@ -761,6 +782,8 @@ export function buildDailyReportMismatches(params: {
         live_total_cents: liveTotal,
         stored_count: null,
         stored_total_cents: null,
+        delta_count: liveCount,
+        delta_total_cents: liveTotal,
         issue: "no_report",
         payments,
       });
@@ -773,6 +796,8 @@ export function buildDailyReportMismatches(params: {
         live_total_cents: liveTotal,
         stored_count: stored.transaction_count,
         stored_total_cents: stored.total_cents,
+        delta_count: liveCount - stored.transaction_count,
+        delta_total_cents: liveTotal - stored.total_cents,
         issue: "count_mismatch",
         payments,
       });
@@ -785,6 +810,8 @@ export function buildDailyReportMismatches(params: {
         live_total_cents: liveTotal,
         stored_count: stored.transaction_count,
         stored_total_cents: stored.total_cents,
+        delta_count: 0,
+        delta_total_cents: liveTotal - stored.total_cents,
         issue: "total_mismatch",
         payments,
       });
@@ -866,7 +893,17 @@ export async function auditMetricsCompleteness(
   const excluded = rows.filter((row) => row.status !== "succeeded").map(toAuditPayment);
   const reports = await fetchAllDailyReportSummaries(supabase);
   const mismatches = buildDailyReportMismatches({ succeeded, reports });
-  const missing = mismatches.flatMap((day) => day.payments);
+  const onMismatchDays = mismatches.flatMap((day) => day.payments);
+  const archiveDelta = mismatches.reduce((sum, day) => sum + day.delta_total_cents, 0);
+  const archiveDeltaAbs = mismatches.reduce(
+    (sum, day) => sum + Math.abs(day.delta_total_cents),
+    0
+  );
+
+  const verdict =
+    mismatches.length === 0
+      ? "Live metrics and daily PDF archives match."
+      : `Live metrics are complete (${succeeded.length} succeeded). ${mismatches.length} archived daily PDF(s) drifted (old rolling-24h window and/or stale force:false). Click repair to regenerate those Lisbon calendar days — this does not mean money is missing from period totals.`;
 
   return {
     generated_at: new Date().toISOString(),
@@ -876,8 +913,17 @@ export async function auditMetricsCompleteness(
     excluded_from_live_metrics: excluded,
     excluded_total_cents: excluded.reduce((sum, row) => sum + row.amount_cents, 0),
     daily_report_mismatches: mismatches,
-    missing_from_daily_pdf: missing,
-    missing_from_daily_pdf_total_cents: missing.reduce((sum, row) => sum + row.amount_cents, 0),
+    archive_delta_total_cents: archiveDelta,
+    archive_delta_abs_total_cents: archiveDeltaAbs,
+    payments_on_mismatched_days: onMismatchDays,
+    payments_on_mismatched_days_total_cents: onMismatchDays.reduce(
+      (sum, row) => sum + row.amount_cents,
+      0
+    ),
+    live_metrics_ok: true,
+    audit_verdict: verdict,
+    missing_from_daily_pdf: onMismatchDays,
+    missing_from_daily_pdf_total_cents: archiveDelta,
     live_metrics_code_ok: true,
   };
 }

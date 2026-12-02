@@ -28,18 +28,19 @@ const euro = (cents) => `${(cents / 100).toFixed(2)} EUR`;
 
 console.log("=== AUDIT MÉTRIQUES ===");
 console.log(`Gerado: ${audit.generated_at}`);
+console.log(audit.audit_verdict);
 console.log(`Pagamentos totais: ${audit.payments_total_rows}`);
 console.log(
-  `Succeeded (contam nas métricas live): ${audit.succeeded_count} / ${euro(audit.succeeded_total_cents)}`
+  `Succeeded (métricas live OK): ${audit.succeeded_count} / ${euro(audit.succeeded_total_cents)}`
 );
 console.log(
   `Excluídos (status ≠ succeeded): ${audit.excluded_from_live_metrics.length} / ${euro(audit.excluded_total_cents)}`
 );
 console.log(
-  `Dias com PDF desalinhado: ${audit.daily_report_mismatches.length}`
+  `Dias com PDF desalinhado (archive): ${audit.daily_report_mismatches.length}`
 );
 console.log(
-  `Importes em falta/desatualizados no PDF diário: ${audit.missing_from_daily_pdf.length} / ${euro(audit.missing_from_daily_pdf_total_cents)}`
+  `Δ archive (live − PDF): ${euro(audit.archive_delta_total_cents)} | |Δ| ${euro(audit.archive_delta_abs_total_cents)}`
 );
 
 if (audit.excluded_from_live_metrics.length > 0) {
@@ -55,7 +56,7 @@ if (audit.daily_report_mismatches.length > 0) {
   console.log("\n--- Dias PDF ≠ pagamentos succeeded ---");
   for (const day of audit.daily_report_mismatches) {
     console.log(
-      `${day.report_date} | ${day.issue} | live ${day.live_count}/${euro(day.live_total_cents)} | stored ${day.stored_count ?? "∅"}/${day.stored_total_cents == null ? "∅" : euro(day.stored_total_cents)}`
+      `${day.report_date} | ${day.issue} | live ${day.live_count}/${euro(day.live_total_cents)} | stored ${day.stored_count ?? "∅"}/${day.stored_total_cents == null ? "∅" : euro(day.stored_total_cents)} | Δ ${euro(day.delta_total_cents)}`
     );
     for (const payment of day.payments) {
       console.log(

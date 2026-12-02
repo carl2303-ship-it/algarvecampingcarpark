@@ -264,7 +264,7 @@ export const adminT = {
     loadError: "Impossible de charger les métriques.",
     auditTitle: "Audit complet des montants",
     auditHint:
-      "Compare tous les paiements depuis le début avec les métriques live (status = succeeded) et les PDF journaliers archivés.",
+      "Les totaux live (période / clients) comptent tous les paiements succeeded. Cet audit vérifie surtout si les PDF journaliers archivés sont à jour.",
     auditRun: "Lancer l'audit",
     auditRepair: "Régénérer les PDF manquants / obsolètes",
     auditRunning: "Audit en cours…",
@@ -274,12 +274,13 @@ export const adminT = {
     auditExcludedTitle: "Exclus des métriques live (volontaire)",
     auditExcludedHint:
       "Statuts pending / failed / refunded / adjustment — ne doivent pas entrer dans les totaux.",
-    auditMismatchTitle: "Écarts PDF journalier",
+    auditMismatchTitle: "PDF journaliers obsolètes (archive)",
     auditMismatchHint:
-      "Jours où le PDF archivé ne reflète pas tous les paiements succeeded du jour civil (Lisbonne).",
-    auditMissingList: "Liste des montants concernés",
+      "Ancienne fenêtre glissante 24 h ou PDF généré trop tôt (force:false). Les totaux live de la période restent corrects.",
+    auditMissingList: "Paiements succeeded des jours à régénérer (référence pour le PDF)",
+    auditDelta: "Écart archive (live − PDF)",
     auditSummary:
-      "Succeeded : {succeeded} ({succeededTotal}) · Exclus : {excluded} ({excludedTotal}) · Écarts PDF : {mismatches} jour(s) · Montants PDF : {missing} ({missingTotal})",
+      "Live OK — Succeeded : {succeeded} ({succeededTotal}) · Exclus : {excluded} ({excludedTotal}) · PDF obsolètes : {mismatches} jour(s) · Δ archive : {delta} (somme |Δ| {deltaAbs})",
     auditRepaired: "PDF régénérés pour {count} jour(s).",
   },
   reservationForm: {

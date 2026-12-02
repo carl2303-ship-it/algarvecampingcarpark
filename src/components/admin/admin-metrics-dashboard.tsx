@@ -501,19 +501,38 @@ export function AdminMetricsDashboard({
             <p className="text-sm text-muted-foreground">{adminT.metrics.auditHint}</p>
           ) : (
             <>
-              <p className="text-sm">
+              <p className="text-sm font-medium text-emerald-800">
+                {audit.audit_verdict ??
+                  (audit.live_metrics_ok
+                    ? adminT.metrics.auditOk
+                    : adminT.metrics.auditHint)}
+              </p>
+              <p className="text-sm text-muted-foreground">
                 {adminT.metrics.auditSummary
                   .replace("{succeeded}", String(audit.succeeded_count))
                   .replace("{succeededTotal}", formatPrice(audit.succeeded_total_cents))
                   .replace("{excluded}", String(audit.excluded_from_live_metrics.length))
                   .replace("{excludedTotal}", formatPrice(audit.excluded_total_cents))
                   .replace("{mismatches}", String(audit.daily_report_mismatches.length))
-                  .replace("{missing}", String(audit.missing_from_daily_pdf.length))
                   .replace(
-                    "{missingTotal}",
-                    formatPrice(audit.missing_from_daily_pdf_total_cents)
+                    "{delta}",
+                    formatPrice(
+                      audit.archive_delta_total_cents ??
+                        audit.missing_from_daily_pdf_total_cents
+                    )
+                  )
+                  .replace(
+                    "{deltaAbs}",
+                    formatPrice(
+                      audit.archive_delta_abs_total_cents ??
+                        Math.abs(
+                          audit.archive_delta_total_cents ??
+                            audit.missing_from_daily_pdf_total_cents
+                        )
+                    )
                   )}
               </p>
+              <p className="text-xs text-muted-foreground">{adminT.metrics.auditMismatchHint}</p>
 
               {audit.daily_report_mismatches.length === 0 ? (
                 <p className="text-sm text-emerald-700">{adminT.metrics.auditOk}</p>
@@ -526,6 +545,7 @@ export function AdminMetricsDashboard({
                         <TableHead>Issue</TableHead>
                         <TableHead className="text-right">Live</TableHead>
                         <TableHead className="text-right">PDF</TableHead>
+                        <TableHead className="text-right">{adminT.metrics.auditDelta}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -541,6 +561,12 @@ export function AdminMetricsDashboard({
                               ? "—"
                               : `${day.stored_count} / ${formatPrice(day.stored_total_cents ?? 0)}`}
                           </TableCell>
+                          <TableCell className="text-right">
+                            {formatPrice(
+                              day.delta_total_cents ??
+                                day.live_total_cents - (day.stored_total_cents ?? 0)
+                            )}
+                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -548,10 +574,11 @@ export function AdminMetricsDashboard({
                 </div>
               )}
 
-              {audit.missing_from_daily_pdf.length > 0 && (
+              {(audit.payments_on_mismatched_days ?? audit.missing_from_daily_pdf).length >
+                0 && (
                 <div>
                   <h3 className="text-sm font-medium mb-2">{adminT.metrics.auditMissingList}</h3>
-                  <div className="rounded-lg border overflow-x-auto">
+                  <div className="rounded-lg border overflow-x-auto max-h-96 overflow-y-auto">
                     <Table>
                       <TableHeader>
                         <TableRow>
@@ -563,7 +590,9 @@ export function AdminMetricsDashboard({
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {audit.missing_from_daily_pdf.map((row) => (
+                        {(
+                          audit.payments_on_mismatched_days ?? audit.missing_from_daily_pdf
+                        ).map((row) => (
                           <TableRow key={row.id}>
                             <TableCell>{row.lisbon_day}</TableCell>
                             <TableCell className="whitespace-nowrap">

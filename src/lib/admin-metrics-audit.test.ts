@@ -36,10 +36,11 @@ describe("metrics completeness audit", () => {
     assert.equal(mismatches.length, 1);
     assert.equal(mismatches[0].issue, "no_report");
     assert.equal(mismatches[0].live_total_cents, 8000);
+    assert.equal(mismatches[0].delta_total_cents, 8000);
     assert.equal(mismatches[0].payments.length, 2);
   });
 
-  it("flags stale PDF when count or total diverges", () => {
+  it("flags stale PDF when count or total diverges and reports live−PDF delta", () => {
     const succeeded = [
       payment({ id: "a", amount_cents: 1000, lisbon_day: "2026-12-01" }),
       payment({ id: "b", amount_cents: 2000, lisbon_day: "2026-12-01" }),
@@ -50,12 +51,24 @@ describe("metrics completeness audit", () => {
       reports: [{ report_date: "2026-12-01", transaction_count: 2, total_cents: 3000 }],
     });
     assert.equal(countMismatch[0].issue, "count_mismatch");
+    assert.equal(countMismatch[0].delta_count, 1);
+    assert.equal(countMismatch[0].delta_total_cents, 3000);
 
     const totalMismatch = buildDailyReportMismatches({
       succeeded,
       reports: [{ report_date: "2026-12-01", transaction_count: 3, total_cents: 5000 }],
     });
     assert.equal(totalMismatch[0].issue, "total_mismatch");
+    assert.equal(totalMismatch[0].delta_total_cents, 1000);
+  });
+
+  it("can report negative delta when old rolling PDF over-counted the day", () => {
+    const mismatches = buildDailyReportMismatches({
+      succeeded: [payment({ id: "x", amount_cents: 1000, lisbon_day: "2026-09-14" })],
+      reports: [{ report_date: "2026-09-14", transaction_count: 7, total_cents: 12100 }],
+    });
+    assert.equal(mismatches[0].delta_count, -6);
+    assert.equal(mismatches[0].delta_total_cents, -11100);
   });
 
   it("returns no mismatches when PDF matches live succeeded totals", () => {
