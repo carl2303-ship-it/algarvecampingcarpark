@@ -262,26 +262,6 @@ export const adminT = {
     pdfDate: "Date",
     pdfDownload: "Télécharger",
     loadError: "Impossible de charger les métriques.",
-    auditTitle: "Audit complet des montants",
-    auditHint:
-      "Les totaux live (période / clients) comptent tous les paiements succeeded. Cet audit vérifie surtout si les PDF journaliers archivés sont à jour.",
-    auditRun: "Lancer l'audit",
-    auditRepair: "Régénérer les PDF manquants / obsolètes",
-    auditRunning: "Audit en cours…",
-    auditRepairing: "Régénération…",
-    auditError: "Impossible d'exécuter l'audit.",
-    auditOk: "Aucun écart : les PDF journaliers correspondent aux paiements succeeded.",
-    auditExcludedTitle: "Exclus des métriques live (volontaire)",
-    auditExcludedHint:
-      "Statuts pending / failed / refunded / adjustment — ne doivent pas entrer dans les totaux.",
-    auditMismatchTitle: "PDF journaliers obsolètes (archive)",
-    auditMismatchHint:
-      "Ancienne fenêtre glissante 24 h ou PDF généré trop tôt (force:false). Les totaux live de la période restent corrects.",
-    auditMissingList: "Paiements succeeded des jours à régénérer (référence pour le PDF)",
-    auditDelta: "Écart archive (live − PDF)",
-    auditSummary:
-      "Live OK — Succeeded : {succeeded} ({succeededTotal}) · Exclus : {excluded} ({excludedTotal}) · PDF obsolètes : {mismatches} jour(s) · Δ archive : {delta} (somme |Δ| {deltaAbs})",
-    auditRepaired: "PDF régénérés pour {count} jour(s).",
   },
   reservationForm: {
     stay: "Séjour",
