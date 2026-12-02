@@ -262,6 +262,25 @@ export const adminT = {
     pdfDate: "Date",
     pdfDownload: "Télécharger",
     loadError: "Impossible de charger les métriques.",
+    auditTitle: "Audit complet des montants",
+    auditHint:
+      "Compare tous les paiements depuis le début avec les métriques live (status = succeeded) et les PDF journaliers archivés.",
+    auditRun: "Lancer l'audit",
+    auditRepair: "Régénérer les PDF manquants / obsolètes",
+    auditRunning: "Audit en cours…",
+    auditRepairing: "Régénération…",
+    auditError: "Impossible d'exécuter l'audit.",
+    auditOk: "Aucun écart : les PDF journaliers correspondent aux paiements succeeded.",
+    auditExcludedTitle: "Exclus des métriques live (volontaire)",
+    auditExcludedHint:
+      "Statuts pending / failed / refunded / adjustment — ne doivent pas entrer dans les totaux.",
+    auditMismatchTitle: "Écarts PDF journalier",
+    auditMismatchHint:
+      "Jours où le PDF archivé ne reflète pas tous les paiements succeeded du jour civil (Lisbonne).",
+    auditMissingList: "Liste des montants concernés",
+    auditSummary:
+      "Succeeded : {succeeded} ({succeededTotal}) · Exclus : {excluded} ({excludedTotal}) · Écarts PDF : {mismatches} jour(s) · Montants PDF : {missing} ({missingTotal})",
+    auditRepaired: "PDF régénérés pour {count} jour(s).",
   },
   reservationForm: {
     stay: "Séjour",

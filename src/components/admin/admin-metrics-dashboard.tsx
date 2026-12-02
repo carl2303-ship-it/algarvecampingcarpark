@@ -16,7 +16,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { adminT } from "@/lib/admin-i18n";
-import type { DailyReportRow, MetricsComparison, MetricsPeriod } from "@/lib/admin-metrics";
+import type {
+  DailyReportRow,
+  MetricsAuditResult,
+  MetricsComparison,
+  MetricsPeriod,
+} from "@/lib/admin-metrics";
 import { formatPrice } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
@@ -73,6 +78,9 @@ export function AdminMetricsDashboard({
   const [reports, setReports] = useState(initialReports);
   const [loading, startTransition] = useTransition();
   const [generating, setGenerating] = useState(false);
+  const [audit, setAudit] = useState<MetricsAuditResult | null>(null);
+  const [auditing, setAuditing] = useState(false);
+  const [repairing, setRepairing] = useState(false);
 
   const methodRows = useMemo(() => {
     const methods = new Set([
@@ -149,6 +157,49 @@ export function AdminMetricsDashboard({
       toast.error(error instanceof Error ? error.message : adminT.metrics.pdfGenerateError);
     } finally {
       setGenerating(false);
+    }
+  }
+
+  async function runAudit() {
+    setAuditing(true);
+    try {
+      const res = await fetch("/api/admin/metrics/audit");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? adminT.metrics.auditError);
+      setAudit(data as MetricsAuditResult);
+      if ((data as MetricsAuditResult).daily_report_mismatches.length === 0) {
+        toast.success(adminT.metrics.auditOk);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : adminT.metrics.auditError);
+    } finally {
+      setAuditing(false);
+    }
+  }
+
+  async function repairAudit() {
+    setRepairing(true);
+    try {
+      const res = await fetch("/api/admin/metrics/audit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repair: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? adminT.metrics.auditError);
+      setAudit((data.after ?? data) as MetricsAuditResult);
+      toast.success(
+        adminT.metrics.auditRepaired.replace(
+          "{count}",
+          String(Array.isArray(data.repaired) ? data.repaired.length : 0)
+        )
+      );
+      await refreshReports();
+      reloadMetrics();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : adminT.metrics.auditError);
+    } finally {
+      setRepairing(false);
     }
   }
 
@@ -408,6 +459,165 @@ export function AdminMetricsDashboard({
               </TableBody>
             </Table>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>{adminT.metrics.auditTitle}</CardTitle>
+            <CardDescription>{adminT.metrics.auditHint}</CardDescription>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={runAudit} disabled={auditing || repairing}>
+              {auditing ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <RefreshCw className="mr-2 h-4 w-4" />
+              )}
+              {auditing ? adminT.metrics.auditRunning : adminT.metrics.auditRun}
+            </Button>
+            <Button
+              type="button"
+              onClick={repairAudit}
+              disabled={
+                repairing ||
+                auditing ||
+                !audit ||
+                audit.daily_report_mismatches.length === 0
+              }
+            >
+              {repairing ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <FileText className="mr-2 h-4 w-4" />
+              )}
+              {repairing ? adminT.metrics.auditRepairing : adminT.metrics.auditRepair}
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {!audit ? (
+            <p className="text-sm text-muted-foreground">{adminT.metrics.auditHint}</p>
+          ) : (
+            <>
+              <p className="text-sm">
+                {adminT.metrics.auditSummary
+                  .replace("{succeeded}", String(audit.succeeded_count))
+                  .replace("{succeededTotal}", formatPrice(audit.succeeded_total_cents))
+                  .replace("{excluded}", String(audit.excluded_from_live_metrics.length))
+                  .replace("{excludedTotal}", formatPrice(audit.excluded_total_cents))
+                  .replace("{mismatches}", String(audit.daily_report_mismatches.length))
+                  .replace("{missing}", String(audit.missing_from_daily_pdf.length))
+                  .replace(
+                    "{missingTotal}",
+                    formatPrice(audit.missing_from_daily_pdf_total_cents)
+                  )}
+              </p>
+
+              {audit.daily_report_mismatches.length === 0 ? (
+                <p className="text-sm text-emerald-700">{adminT.metrics.auditOk}</p>
+              ) : (
+                <div className="rounded-lg border overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{adminT.metrics.pdfDate}</TableHead>
+                        <TableHead>Issue</TableHead>
+                        <TableHead className="text-right">Live</TableHead>
+                        <TableHead className="text-right">PDF</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {audit.daily_report_mismatches.map((day) => (
+                        <TableRow key={day.report_date}>
+                          <TableCell className="font-medium">{day.report_date}</TableCell>
+                          <TableCell>{day.issue}</TableCell>
+                          <TableCell className="text-right">
+                            {day.live_count} / {formatPrice(day.live_total_cents)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {day.stored_count == null
+                              ? "—"
+                              : `${day.stored_count} / ${formatPrice(day.stored_total_cents ?? 0)}`}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+
+              {audit.missing_from_daily_pdf.length > 0 && (
+                <div>
+                  <h3 className="text-sm font-medium mb-2">{adminT.metrics.auditMissingList}</h3>
+                  <div className="rounded-lg border overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>{adminT.metrics.pdfDate}</TableHead>
+                          <TableHead>{adminT.common.plate}</TableHead>
+                          <TableHead>{adminT.clients.name}</TableHead>
+                          <TableHead>{adminT.metrics.method}</TableHead>
+                          <TableHead className="text-right">{adminT.metrics.paymentsTotal}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {audit.missing_from_daily_pdf.map((row) => (
+                          <TableRow key={row.id}>
+                            <TableCell>{row.lisbon_day}</TableCell>
+                            <TableCell className="whitespace-nowrap">
+                              {row.vehicle_plate || "—"}
+                            </TableCell>
+                            <TableCell>{row.guest_name}</TableCell>
+                            <TableCell>{row.payment_method || "—"}</TableCell>
+                            <TableCell className="text-right">
+                              {formatPrice(row.amount_cents)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              )}
+
+              {audit.excluded_from_live_metrics.length > 0 && (
+                <div>
+                  <h3 className="text-sm font-medium mb-1">{adminT.metrics.auditExcludedTitle}</h3>
+                  <p className="text-xs text-muted-foreground mb-2">
+                    {adminT.metrics.auditExcludedHint}
+                  </p>
+                  <div className="rounded-lg border overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>{adminT.metrics.pdfDate}</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>{adminT.common.plate}</TableHead>
+                          <TableHead className="text-right">{adminT.metrics.paymentsTotal}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {audit.excluded_from_live_metrics.map((row) => (
+                          <TableRow key={row.id}>
+                            <TableCell>{row.lisbon_day}</TableCell>
+                            <TableCell>{row.status}</TableCell>
+                            <TableCell className="whitespace-nowrap">
+                              {row.vehicle_plate || "—"}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {formatPrice(row.amount_cents)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
         </CardContent>
       </Card>
     </div>

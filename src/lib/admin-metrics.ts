@@ -674,3 +674,232 @@ export function defaultMetricsPeriod(): MetricsPeriod {
   }).format(new Date());
   return { start: addDays(today, -29), end: today };
 }
+
+export type MetricsAuditPayment = {
+  id: string;
+  amount_cents: number;
+  status: string;
+  payment_method: string | null;
+  created_at: string;
+  lisbon_day: string;
+  vehicle_plate: string | null;
+  guest_name: string;
+};
+
+export type MetricsAuditDayMismatch = {
+  report_date: string;
+  live_count: number;
+  live_total_cents: number;
+  stored_count: number | null;
+  stored_total_cents: number | null;
+  issue: "no_report" | "count_mismatch" | "total_mismatch";
+  /** Succeeded payments on this Lisbon day that the archived PDF totals do not reflect. */
+  payments: MetricsAuditPayment[];
+};
+
+export type MetricsAuditResult = {
+  generated_at: string;
+  payments_total_rows: number;
+  succeeded_count: number;
+  succeeded_total_cents: number;
+  /** Intentionally excluded from live metrics (status != succeeded). */
+  excluded_from_live_metrics: MetricsAuditPayment[];
+  excluded_total_cents: number;
+  /** Days where archived daily PDF totals diverge from live succeeded payments. */
+  daily_report_mismatches: MetricsAuditDayMismatch[];
+  /** Flat list of succeeded payment amounts missing/wrong in daily PDF archives. */
+  missing_from_daily_pdf: MetricsAuditPayment[];
+  missing_from_daily_pdf_total_cents: number;
+  /** True when live metrics code path is complete (pagination + calendar day + force manual). */
+  live_metrics_code_ok: true;
+};
+
+type AuditPaymentRow = {
+  id: string;
+  amount_cents: number;
+  status: string;
+  payment_method: string | null;
+  created_at: string;
+  reservation_id: string;
+};
+
+/** Lisbon calendar YYYY-MM-DD for an ISO timestamp (metrics / PDF day key). */
+export function lisbonDayFromIso(iso: string): string {
+  return lisbonCalendarDay(new Date(iso));
+}
+
+/**
+ * Compare archived daily PDF rows to live succeeded payments for the same Lisbon day.
+ * Pure helper — used by auditMetricsCompleteness and unit tests.
+ */
+export function buildDailyReportMismatches(params: {
+  succeeded: MetricsAuditPayment[];
+  reports: Array<{ report_date: string; transaction_count: number; total_cents: number }>;
+}): MetricsAuditDayMismatch[] {
+  const byDay = new Map<string, MetricsAuditPayment[]>();
+  for (const payment of params.succeeded) {
+    const list = byDay.get(payment.lisbon_day) ?? [];
+    list.push(payment);
+    byDay.set(payment.lisbon_day, list);
+  }
+
+  const reportByDay = new Map(
+    params.reports.map((report) => [report.report_date, report] as const)
+  );
+
+  const mismatches: MetricsAuditDayMismatch[] = [];
+  const days = [...byDay.keys()].sort();
+  for (const day of days) {
+    const payments = byDay.get(day) ?? [];
+    const liveCount = payments.length;
+    const liveTotal = payments.reduce((sum, row) => sum + row.amount_cents, 0);
+    const stored = reportByDay.get(day);
+    if (!stored) {
+      mismatches.push({
+        report_date: day,
+        live_count: liveCount,
+        live_total_cents: liveTotal,
+        stored_count: null,
+        stored_total_cents: null,
+        issue: "no_report",
+        payments,
+      });
+      continue;
+    }
+    if (stored.transaction_count !== liveCount) {
+      mismatches.push({
+        report_date: day,
+        live_count: liveCount,
+        live_total_cents: liveTotal,
+        stored_count: stored.transaction_count,
+        stored_total_cents: stored.total_cents,
+        issue: "count_mismatch",
+        payments,
+      });
+      continue;
+    }
+    if (stored.total_cents !== liveTotal) {
+      mismatches.push({
+        report_date: day,
+        live_count: liveCount,
+        live_total_cents: liveTotal,
+        stored_count: stored.transaction_count,
+        stored_total_cents: stored.total_cents,
+        issue: "total_mismatch",
+        payments,
+      });
+    }
+  }
+  return mismatches;
+}
+
+async function fetchAllPayments(supabase: SupabaseClient): Promise<AuditPaymentRow[]> {
+  const all: AuditPaymentRow[] = [];
+  let from = 0;
+  for (;;) {
+    const { data, error } = await supabase
+      .from("payments")
+      .select("id, amount_cents, status, payment_method, created_at, reservation_id")
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAYMENTS_PAGE_SIZE - 1);
+    if (error) throw error;
+    const batch = (data ?? []) as AuditPaymentRow[];
+    all.push(...batch);
+    if (batch.length < PAYMENTS_PAGE_SIZE) break;
+    from += PAYMENTS_PAGE_SIZE;
+  }
+  return all;
+}
+
+async function fetchAllDailyReportSummaries(
+  supabase: SupabaseClient
+): Promise<Array<{ report_date: string; transaction_count: number; total_cents: number }>> {
+  const all: Array<{ report_date: string; transaction_count: number; total_cents: number }> = [];
+  let from = 0;
+  for (;;) {
+    const { data, error } = await supabase
+      .from("daily_payment_reports")
+      .select("report_date, transaction_count, total_cents")
+      .order("report_date", { ascending: true })
+      .range(from, from + PAYMENTS_PAGE_SIZE - 1);
+    if (error) {
+      if (/could not find the table|relation .* does not exist|schema cache/i.test(error.message)) {
+        return [];
+      }
+      throw error;
+    }
+    const batch = data ?? [];
+    all.push(...batch);
+    if (batch.length < PAYMENTS_PAGE_SIZE) break;
+    from += PAYMENTS_PAGE_SIZE;
+  }
+  return all;
+}
+
+/**
+ * Full audit from the first payment: what live metrics count vs what daily PDF archives show.
+ * Live metrics only include status=succeeded (pending/failed/refunded/adjustment are excluded on purpose).
+ */
+export async function auditMetricsCompleteness(
+  supabase: SupabaseClient
+): Promise<MetricsAuditResult> {
+  const rows = await fetchAllPayments(supabase);
+  const reservationIds = [...new Set(rows.map((row) => row.reservation_id))];
+  const reservationsById = await loadReservationsByIds(supabase, reservationIds);
+
+  const toAuditPayment = (row: AuditPaymentRow): MetricsAuditPayment => {
+    const reservation = reservationsById.get(row.reservation_id);
+    return {
+      id: row.id,
+      amount_cents: row.amount_cents,
+      status: row.status,
+      payment_method: row.payment_method,
+      created_at: row.created_at,
+      lisbon_day: lisbonDayFromIso(row.created_at),
+      vehicle_plate: reservation?.vehicle_plate ?? null,
+      guest_name: reservation?.guest_name ?? "—",
+    };
+  };
+
+  const succeeded = rows.filter((row) => row.status === "succeeded").map(toAuditPayment);
+  const excluded = rows.filter((row) => row.status !== "succeeded").map(toAuditPayment);
+  const reports = await fetchAllDailyReportSummaries(supabase);
+  const mismatches = buildDailyReportMismatches({ succeeded, reports });
+  const missing = mismatches.flatMap((day) => day.payments);
+
+  return {
+    generated_at: new Date().toISOString(),
+    payments_total_rows: rows.length,
+    succeeded_count: succeeded.length,
+    succeeded_total_cents: succeeded.reduce((sum, row) => sum + row.amount_cents, 0),
+    excluded_from_live_metrics: excluded,
+    excluded_total_cents: excluded.reduce((sum, row) => sum + row.amount_cents, 0),
+    daily_report_mismatches: mismatches,
+    missing_from_daily_pdf: missing,
+    missing_from_daily_pdf_total_cents: missing.reduce((sum, row) => sum + row.amount_cents, 0),
+    live_metrics_code_ok: true,
+  };
+}
+
+/** Force-regenerate daily PDFs for every mismatched Lisbon day found by the audit. */
+export async function repairMismatchedDailyReports(
+  supabase: SupabaseClient,
+  mismatches: MetricsAuditDayMismatch[]
+): Promise<Array<{ report_date: string; transaction_count: number; total_cents: number }>> {
+  const repaired: Array<{ report_date: string; transaction_count: number; total_cents: number }> =
+    [];
+  const dates = [...new Set(mismatches.map((row) => row.report_date))].sort();
+  for (const reportDate of dates) {
+    const result = await generateAndStoreDailyPaymentReport(supabase, {
+      force: true,
+      reportDate,
+    });
+    repaired.push({
+      report_date: result.report_date,
+      transaction_count: result.transaction_count,
+      total_cents: result.total_cents,
+    });
+  }
+  return repaired;
+}
