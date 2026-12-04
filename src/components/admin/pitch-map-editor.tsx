@@ -96,6 +96,8 @@ export function PitchMapEditor({ initialSpots }: { initialSpots: PitchMapSpotRec
       electric: pitchType.electric,
       over_9m: pitchType.over_9m,
       zone_slug: pitchType.zone_slug,
+      category: pitchType.category,
+      max_amperage: pitchType.max_amperage,
       sort_order: spots.length + 1,
       image_url: null,
       width_m: null,

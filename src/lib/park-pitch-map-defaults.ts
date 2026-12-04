@@ -43,6 +43,45 @@ export function spotIsOver9m(
   return Boolean(spot.over_9m) || spot.zone_slug === "adaptada-9m";
 }
 
+/** Default hook-up rating stored for electric pitches (supports 6A and 10A bookings). */
+export const DEFAULT_ELECTRIC_MAX_AMPERAGE = 16;
+
+/**
+ * Inventory fields that must follow the `electric` flag.
+ * The pitch-map editor used to update only `electric` / `zone_slug`, leaving
+ * stale `category` / `max_amperage` (e.g. 0A) which broke the operational map
+ * and filtered the pitch out of online bookings.
+ */
+export function spotInventoryFromElectric(electric: boolean): {
+  category: string;
+  max_amperage: number;
+} {
+  return {
+    category: electric ? "standard" : "sem_eletricidade",
+    max_amperage: electric ? DEFAULT_ELECTRIC_MAX_AMPERAGE : 0,
+  };
+}
+
+/**
+ * Effective amperage for booking filters / operational display.
+ * Never treat an electric pitch as 0A just because inventory was left stale.
+ */
+export function spotEffectiveMaxAmperage(
+  spot: Pick<PitchMapSpot, "electric" | "max_amperage">
+): number {
+  if (!spot.electric) return 0;
+  const raw = Number(spot.max_amperage ?? 0);
+  return raw > 0 ? raw : DEFAULT_ELECTRIC_MAX_AMPERAGE;
+}
+
+export function spotInventoryCategory(
+  spot: Pick<PitchMapSpot, "electric" | "category">
+): string {
+  if (!spot.electric) return "sem_eletricidade";
+  if (spot.category && spot.category !== "sem_eletricidade") return spot.category;
+  return "standard";
+}
+
 /** Pricing / booking zone from electricity (never adaptada-9m). */
 export function getSpotZoneSlug(
   spot: Pick<PitchMapSpot, "electric" | "zone_slug">
@@ -65,12 +104,16 @@ export function getSpotVisualType(
 export function applyPitchTypeToSpot(
   over9m: boolean,
   electric: boolean
-): Pick<PitchMapSpot, "zone_slug" | "electric" | "over_9m" | "panoramic"> {
+): Pick<
+  PitchMapSpot,
+  "zone_slug" | "electric" | "over_9m" | "panoramic" | "category" | "max_amperage"
+> {
   return {
     zone_slug: electric ? "com-eletricidade" : "sem-eletricidade",
     electric,
     over_9m: over9m,
     panoramic: false,
+    ...spotInventoryFromElectric(electric),
   };
 }
 
@@ -78,16 +121,21 @@ export function applyZoneSlugToSpot(
   zoneSlug: PricingZoneSlug | ZoneSlug,
   electric?: boolean,
   over9m = false
-): Pick<PitchMapSpot, "zone_slug" | "electric" | "over_9m" | "panoramic"> {
+): Pick<
+  PitchMapSpot,
+  "zone_slug" | "electric" | "over_9m" | "panoramic" | "category" | "max_amperage"
+> {
   const pricingSlug: PricingZoneSlug =
     zoneSlug === "sem-eletricidade" || electric === false
       ? "sem-eletricidade"
       : "com-eletricidade";
+  const withElectricity = electric ?? pricingSlug === "com-eletricidade";
   return {
     zone_slug: pricingSlug,
-    electric: electric ?? pricingSlug === "com-eletricidade",
+    electric: withElectricity,
     over_9m: over9m || zoneSlug === "adaptada-9m",
     panoramic: false,
+    ...spotInventoryFromElectric(withElectricity),
   };
 }
 

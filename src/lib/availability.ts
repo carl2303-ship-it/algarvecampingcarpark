@@ -4,6 +4,7 @@ import { reservationBlocksDateRange } from "@/lib/reservation-hold";
 import {
   getSpotZoneSlug,
   isPricingZoneSlug,
+  spotEffectiveMaxAmperage,
   spotIsOver9m,
   type PitchMapSpot,
   type PricingZoneSlug,
@@ -306,7 +307,9 @@ export async function getAvailablePitchesForZone(params: {
         return false;
       }
       if (params.electricityAmperage != null && spot.electric) {
-        const maxAmps = spot.max_amperage ?? 16;
+        // Stale max_amperage=0 after toggling electric in the map editor used to
+        // hide the pitch from online booking; derive a usable rating instead.
+        const maxAmps = spotEffectiveMaxAmperage(spot);
         if (maxAmps < params.electricityAmperage) return false;
       }
       return true;
