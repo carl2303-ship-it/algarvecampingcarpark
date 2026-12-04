@@ -6,6 +6,7 @@ import { getPitchMapSpotsAdmin } from "@/lib/pitch-map";
 import {
   getSpotZoneSlug,
   PRICING_ZONE_SLUGS,
+  spotInventoryFromElectric,
 } from "@/lib/park-pitch-map-defaults";
 import { revalidateMarketingPaths } from "@/lib/revalidate-marketing";
 
@@ -55,10 +56,12 @@ export async function PUT(request: Request) {
     const rows = spots.map((spot, index) => {
       const electric = Boolean(spot.electric);
       const over_9m = Boolean(spot.over_9m);
+      // Always derive tariff zone + inventory from `electric` (ignore stale slug).
       const zone_slug = getSpotZoneSlug({
         electric,
-        zone_slug: spot.zone_slug ?? (electric ? "com-eletricidade" : "sem-eletricidade"),
+        zone_slug: electric ? "com-eletricidade" : "sem-eletricidade",
       });
+      const inventory = spotInventoryFromElectric(electric);
       return {
         code: spot.code.trim().toUpperCase(),
         x: Number(spot.x.toFixed(2)),
@@ -75,6 +78,9 @@ export async function PUT(request: Request) {
             ? Number(spot.electricity_distance_m.toFixed(1))
             : null,
         zone_slug,
+        // Keep operational map + online booking filters in sync with electric.
+        category: inventory.category,
+        max_amperage: inventory.max_amperage,
       };
     });
 

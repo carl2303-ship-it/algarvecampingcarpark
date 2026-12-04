@@ -6,7 +6,11 @@ import {
   lisbonToday,
   reservationOnSiteOnDate,
 } from "@/lib/reservation-hold";
-import type { PitchMapSpot } from "@/lib/park-pitch-map-defaults";
+import {
+  spotEffectiveMaxAmperage,
+  spotInventoryCategory,
+  type PitchMapSpot,
+} from "@/lib/park-pitch-map-defaults";
 
 export type PitchOperationalStatus =
   | "free"
@@ -122,11 +126,18 @@ export async function getPitchesWithOperationalStatus(
       operational_status = "occupied";
     }
 
+    const inventorySpot = {
+      electric: spot.electric,
+      category: meta?.category ?? spot.category ?? null,
+      max_amperage: meta?.max_amperage ?? spot.max_amperage,
+    };
+
     return {
       ...spot,
       status: dbStatus,
-      category: meta?.category ?? null,
-      max_amperage: meta?.max_amperage ?? (spot.electric ? 16 : 0),
+      // Prefer electric flag over stale category / 0A left by older map saves.
+      category: spotInventoryCategory(inventorySpot),
+      max_amperage: spotEffectiveMaxAmperage(inventorySpot),
       operational_status,
       reservation: reservation
         ? {
