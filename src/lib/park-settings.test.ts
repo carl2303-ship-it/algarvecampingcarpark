@@ -9,6 +9,7 @@ import type { ParkSettings } from "./constants";
 import { DEFAULT_PARK_SETTINGS } from "./constants";
 
 const wrapSeason: OnlineBookableSeason = { fromMd: "12-01", untilMd: "01-31" };
+const winterThroughMarch: OnlineBookableSeason = { fromMd: "12-01", untilMd: "03-31" };
 const summerSeason: OnlineBookableSeason = { fromMd: "04-01", untilMd: "09-19" };
 
 function settingsWithSeason(fromIso: string, untilIso: string): ParkSettings {
@@ -36,6 +37,15 @@ describe("isNightInSeason year wrap", () => {
     assert.equal(isNightInSeason("2026-11-30", wrapSeason), false);
   });
 
+  it("includes December through March for 12-01 → 03-31", () => {
+    assert.equal(isNightInSeason("2026-12-19", winterThroughMarch), true);
+    assert.equal(isNightInSeason("2026-12-31", winterThroughMarch), true);
+    assert.equal(isNightInSeason("2027-01-15", winterThroughMarch), true);
+    assert.equal(isNightInSeason("2027-03-31", winterThroughMarch), true);
+    assert.equal(isNightInSeason("2027-04-01", winterThroughMarch), false);
+    assert.equal(isNightInSeason("2026-11-30", winterThroughMarch), false);
+  });
+
   it("keeps same-year summer windows working", () => {
     assert.equal(isNightInSeason("2026-04-01", summerSeason), true);
     assert.equal(isNightInSeason("2026-07-15", summerSeason), true);
@@ -61,5 +71,15 @@ describe("isStayWithinOnlineBookableWindow wrap season", () => {
   it("rejects stays outside the winter window", () => {
     assert.equal(isStayWithinOnlineBookableWindow(winter, "2026-04-10", "2026-04-12"), false);
     assert.equal(isStayWithinOnlineBookableWindow(winter, "2026-07-10", "2026-07-12"), false);
+  });
+
+  it("allows December stays for the live 01/12 → 31/03 season", () => {
+    const liveWinter = settingsWithSeason(
+      "2025-12-01T12:00:00.000Z",
+      "2026-03-31T12:00:00.000Z"
+    );
+    assert.equal(isStayWithinOnlineBookableWindow(liveWinter, "2026-12-20", "2026-12-22"), true);
+    assert.equal(isStayWithinOnlineBookableWindow(liveWinter, "2027-03-30", "2027-04-01"), true);
+    assert.equal(isStayWithinOnlineBookableWindow(liveWinter, "2026-04-10", "2026-04-12"), false);
   });
 });
