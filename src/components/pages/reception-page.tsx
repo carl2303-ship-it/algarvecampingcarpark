@@ -5,6 +5,7 @@ import type { Locale } from "@/lib/constants";
 import { getTranslations } from "@/lib/i18n";
 import { localePath } from "@/lib/locale-path";
 import { cn } from "@/lib/utils";
+import { QrLanguageSwitcher } from "@/components/booking/qr-language-switcher";
 
 export default function ReceptionPageContent({ locale }: { locale: Locale }) {
   const t = getTranslations(locale);
@@ -41,6 +42,8 @@ export default function ReceptionPageContent({ locale }: { locale: Locale }) {
           >
             {r.cta}
           </Link>
+
+          <QrLanguageSwitcher locale={locale} path="/reception" />
         </div>
       </main>
     </div>
