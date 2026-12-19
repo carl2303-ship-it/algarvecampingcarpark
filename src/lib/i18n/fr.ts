@@ -230,6 +230,8 @@ const fr = {
     check_out: "Départ",
     online_period_hint:
       "Dates bloquées pour les réservations en ligne hors du {from} au {until} (chaque année). Dernière nuit le {until} ; le départ peut être le lendemain.",
+    online_period_hint_absolute:
+      "Dates bloquées pour les réservations en ligne hors du {from} au {until}. Dernière nuit le {until} ; le départ peut être le lendemain.",
     select_dates: "Dates et type de place",
     select_zone: "Type de place",
     select_pitch: "Choisissez votre place sur le plan",

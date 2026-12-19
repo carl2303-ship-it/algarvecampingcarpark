@@ -6,13 +6,17 @@ export type { ParkSettings };
 
 export {
   addCalendarDays,
+  formatOnlineBookablePeriod,
+  formatSeasonDatePt,
   formatSeasonDayPt,
   getOnlineBookableDateRange,
   getOnlineBookableSeason,
+  isNightBookable,
   isNightInSeason,
   isOnlineBookableCheckInDay,
   isOnlineBookableCheckOutDay,
   isOnlineBookingOpen,
+  isSeasonConfigured,
   isStayWithinOnlineBookableWindow,
   lisbonDateFromIso,
   type OnlineBookableSeason,
