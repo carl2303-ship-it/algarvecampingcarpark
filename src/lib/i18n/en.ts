@@ -228,6 +228,8 @@ const en = {
     check_out: "Check-out",
     online_period_hint:
       "Dates blocked for online bookings outside {from} to {until} (every year). Last night is {until}; check-out may be the next day.",
+    online_period_hint_absolute:
+      "Dates blocked for online bookings outside {from} to {until}. Last night is {until}; check-out may be the next day.",
     select_dates: "Dates and pitch type",
     select_zone: "Pitch type",
     select_pitch: "Choose your pitch on the map",

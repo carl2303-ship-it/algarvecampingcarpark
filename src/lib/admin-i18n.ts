@@ -694,14 +694,14 @@ export const adminT = {
   onlineBooking: {
     title: "Dates bloquées pour les réservations",
     description:
-      "Les réservations en ligne restent actives. La plage ci-dessous se répète chaque année (ex. 01/04 → 19/09).",
+      "Les réservations en ligne restent actives. Une plage dans la même année, ou jusqu'à l'année suivante (ex. 01/12/2025 → 31/03/2026), se répète chaque année. Si l'année de fin dépasse de plus d'un an (ex. 01/12/2025 → 31/12/2029), les dates exactes s'appliquent, janvier compris.",
     enabled: "Réservations en ligne actives",
     enabledHint:
       "Laissez activé pour garder le site ouvert aux réservations. Désactivez uniquement en urgence (le bouton Réserver affiche alors le contact).",
     startsAt: "Première nuit réservable (jour/mois)",
     endsAt: "Dernière nuit réservable (jour/mois)",
     datesHint:
-      "L'année choisie sert de modèle : le même jour/mois s'applique chaque année. La date de fin = dernière nuit (départ possible le lendemain). Hors plage = calendrier bloqué. Admin / réception / QR peuvent réserver hors plage.",
+      "Date de fin = dernière nuit (départ possible le lendemain). Même année, ou fin l'année suivante : le jour/mois se répète chaque année. Fin plus de deux ans après le début : période exacte, sans répétition. Hors plage = calendrier bloqué. Admin / réception / QR peuvent réserver hors plage.",
     invalidRange: "La première date doit être antérieure à la dernière.",
     save: "Enregistrer",
     saved: "Dates de réservation enregistrées.",

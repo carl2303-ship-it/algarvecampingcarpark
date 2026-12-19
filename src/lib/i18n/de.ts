@@ -230,6 +230,8 @@ const de = {
     check_out: "Abreise",
     online_period_hint:
       "Für Online-Buchungen gesperrte Daten außerhalb von {from} bis {until} (jedes Jahr). Letzte Nacht {until}; Abreise am Folgetag möglich.",
+    online_period_hint_absolute:
+      "Für Online-Buchungen gesperrte Daten außerhalb von {from} bis {until}. Letzte Nacht {until}; Abreise am Folgetag möglich.",
     select_dates: "Daten und Stellplatztyp",
     select_zone: "Stellplatztyp",
     select_pitch: "Wählen Sie Ihren Stellplatz auf der Karte",

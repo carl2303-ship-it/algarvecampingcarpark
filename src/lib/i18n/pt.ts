@@ -229,6 +229,8 @@ const pt = {
     check_out: "Check-out",
     online_period_hint:
       "Datas bloqueadas para reservas online fora de {from} a {until} (todos os anos). A última noite é {until}; o check-out pode ser no dia seguinte.",
+    online_period_hint_absolute:
+      "Datas bloqueadas para reservas online fora de {from} a {until}. A última noite é {until}; o check-out pode ser no dia seguinte.",
     select_dates: "Datas e tipo de lugar",
     select_zone: "Tipo de lugar",
     select_pitch: "Escolha o seu lugar no mapa",

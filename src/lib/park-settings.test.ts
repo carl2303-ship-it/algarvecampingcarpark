@@ -8,9 +8,27 @@ import {
 import type { ParkSettings } from "./constants";
 import { DEFAULT_PARK_SETTINGS } from "./constants";
 
-const wrapSeason: OnlineBookableSeason = { fromMd: "12-01", untilMd: "01-31" };
-const winterThroughMarch: OnlineBookableSeason = { fromMd: "12-01", untilMd: "03-31" };
-const summerSeason: OnlineBookableSeason = { fromMd: "04-01", untilMd: "09-19" };
+const wrapSeason: OnlineBookableSeason = {
+  mode: "annual",
+  fromMd: "12-01",
+  untilMd: "01-31",
+  fromYmd: "2025-12-01",
+  untilYmd: "2026-01-31",
+};
+const winterThroughMarch: OnlineBookableSeason = {
+  mode: "annual",
+  fromMd: "12-01",
+  untilMd: "03-31",
+  fromYmd: "2025-12-01",
+  untilYmd: "2026-03-31",
+};
+const summerSeason: OnlineBookableSeason = {
+  mode: "annual",
+  fromMd: "04-01",
+  untilMd: "09-19",
+  fromYmd: "2026-04-01",
+  untilYmd: "2026-09-19",
+};
 
 function settingsWithSeason(fromIso: string, untilIso: string): ParkSettings {
   return {
@@ -81,5 +99,18 @@ describe("isStayWithinOnlineBookableWindow wrap season", () => {
     assert.equal(isStayWithinOnlineBookableWindow(liveWinter, "2026-12-20", "2026-12-22"), true);
     assert.equal(isStayWithinOnlineBookableWindow(liveWinter, "2027-03-30", "2027-04-01"), true);
     assert.equal(isStayWithinOnlineBookableWindow(liveWinter, "2026-04-10", "2026-04-12"), false);
+  });
+
+  it("treats 01/12/2025 → 31/12/2029 as an exact range, so January stays open", () => {
+    const multiYear = settingsWithSeason(
+      "2025-12-01T12:00:00.000Z",
+      "2029-12-31T12:00:00.000Z"
+    );
+    assert.equal(isStayWithinOnlineBookableWindow(multiYear, "2026-12-20", "2026-12-22"), true);
+    assert.equal(isStayWithinOnlineBookableWindow(multiYear, "2027-01-10", "2027-01-12"), true);
+    assert.equal(isStayWithinOnlineBookableWindow(multiYear, "2027-04-10", "2027-04-12"), true);
+    assert.equal(isStayWithinOnlineBookableWindow(multiYear, "2029-12-30", "2030-01-01"), true);
+    assert.equal(isStayWithinOnlineBookableWindow(multiYear, "2030-01-02", "2030-01-04"), false);
+    assert.equal(isStayWithinOnlineBookableWindow(multiYear, "2025-11-28", "2025-11-30"), false);
   });
 });

@@ -15,10 +15,11 @@ import { appendPublicEntryQuery } from "@/lib/gate-entry";
 import { ParkPitchMap } from "@/components/marketing/park-pitch-map";
 import { formatPrice } from "@/lib/pricing";
 import {
-  formatSeasonDayPt,
+  formatOnlineBookablePeriod,
   getOnlineBookableSeason,
   isOnlineBookableCheckInDay,
   isOnlineBookableCheckOutDay,
+  isSeasonConfigured,
 } from "@/lib/park-settings";
 import type { Locale, ParkSettings } from "@/lib/constants";
 import { getTranslations, t as translate } from "@/lib/i18n";
@@ -106,7 +107,13 @@ export function BookingWizard({
   const bookableSeason = useMemo(
     () =>
       gateEntry
-        ? { fromMd: null, untilMd: null }
+        ? {
+            mode: "open" as const,
+            fromMd: null,
+            untilMd: null,
+            fromYmd: null,
+            untilYmd: null,
+          }
         : getOnlineBookableSeason(parkSettings),
     [gateEntry, parkSettings]
   );
@@ -398,11 +405,14 @@ export function BookingWizard({
                 />
               </div>
             </div>
-            {!gateEntry && (bookableSeason.fromMd || bookableSeason.untilMd) && (
+            {!gateEntry && isSeasonConfigured(bookableSeason) && (
               <p className="text-xs text-muted-foreground">
-                {tr.book.online_period_hint
-                  .replaceAll("{from}", formatSeasonDayPt(bookableSeason.fromMd))
-                  .replaceAll("{until}", formatSeasonDayPt(bookableSeason.untilMd))}
+                {(formatOnlineBookablePeriod(bookableSeason).repeatsAnnually
+                  ? tr.book.online_period_hint
+                  : tr.book.online_period_hint_absolute
+                )
+                  .replaceAll("{from}", formatOnlineBookablePeriod(bookableSeason).from)
+                  .replaceAll("{until}", formatOnlineBookablePeriod(bookableSeason).until)}
               </p>
             )}
             {checkIn && checkOut && (

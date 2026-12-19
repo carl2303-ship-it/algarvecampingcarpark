@@ -17,6 +17,10 @@ function monthDay(ymd: string): string {
   return ymd.slice(5, 10);
 }
 
+function yearOf(ymd: string): number {
+  return Number(ymd.slice(0, 4));
+}
+
 export function addCalendarDays(ymd: string, days: number): string {
   const [y, m, d] = ymd.split("-").map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + days));
@@ -27,23 +31,41 @@ export function addCalendarDays(ymd: string, days: number): string {
 }
 
 export type OnlineBookableSeason = {
-  /** First bookable night / check-in, as MM-DD (repeats every year) */
+  /**
+   * annual: day/month repeats every year (ex. 01/04→19/09 or 01/12→31/03).
+   * absolute: exact calendar dates, used when the admin end year is more than
+   * one year after the start (ex. 01/12/2025 → 31/12/2029).
+   */
+  mode: "open" | "annual" | "absolute";
+  /** First bookable night / check-in, as MM-DD (annual mode) */
   fromMd: string | null;
-  /** Last bookable night, as MM-DD (repeats every year). Check-out may be the next day. */
+  /** Last bookable night, as MM-DD (annual mode). Check-out may be the next day. */
   untilMd: string | null;
+  fromYmd: string | null;
+  untilYmd: string | null;
 };
 
 /**
- * Annual season from admin dates (year is ignored — 01/04→19/09 every year).
- * `until` = last night; departure the following morning is allowed.
+ * Season from admin dates.
+ * - Same year, or next year with a wrap (01/12/2025 → 31/03/2026): repeats every year.
+ * - End year more than one year after start (01/12/2025 → 31/12/2029): exact range.
+ *   Ignoring the year in that case turned 31/12/2029 into "December only" and blocked January.
  */
 export function getOnlineBookableSeason(settings: ParkSettings): OnlineBookableSeason {
-  const from = lisbonDateFromIso(settings.online_booking_starts_at);
-  const until = lisbonDateFromIso(settings.online_booking_ends_at);
-  return {
-    fromMd: from ? monthDay(from) : null,
-    untilMd: until ? monthDay(until) : null,
-  };
+  const fromYmd = lisbonDateFromIso(settings.online_booking_starts_at);
+  const untilYmd = lisbonDateFromIso(settings.online_booking_ends_at);
+  const fromMd = fromYmd ? monthDay(fromYmd) : null;
+  const untilMd = untilYmd ? monthDay(untilYmd) : null;
+
+  if (!fromYmd && !untilYmd) {
+    return { mode: "open", fromMd, untilMd, fromYmd, untilYmd };
+  }
+
+  if (fromYmd && untilYmd && yearOf(untilYmd) > yearOf(fromYmd) + 1) {
+    return { mode: "absolute", fromMd, untilMd, fromYmd, untilYmd };
+  }
+
+  return { mode: "annual", fromMd, untilMd, fromYmd, untilYmd };
 }
 
 /** @deprecated Use getOnlineBookableSeason — kept for display helpers */
@@ -57,8 +79,7 @@ export function getOnlineBookableDateRange(settings: ParkSettings): {
 
 /**
  * Annual MM-DD window. Supports seasons that wrap the year
- * (e.g. 12-01 → 01-31). A linear compare treated every night as out of range
- * when untilMd < fromMd, which made online booking look closed.
+ * (e.g. 12-01 → 01-31).
  */
 export function isNightInSeason(ymd: string, season: OnlineBookableSeason): boolean {
   const md = monthDay(ymd);
@@ -68,13 +89,45 @@ export function isNightInSeason(ymd: string, season: OnlineBookableSeason): bool
   if (fromMd && !untilMd) return md >= fromMd;
   if (!fromMd && untilMd) return md <= untilMd;
 
-  // Same-year window: 04-01 → 09-19
   if (fromMd! <= untilMd!) {
     return md >= fromMd! && md <= untilMd!;
   }
 
-  // Wraps year: 12-01 → 01-31 → Dec–Jan inclusive
   return md >= fromMd! || md <= untilMd!;
+}
+
+export function isNightBookable(ymd: string, season: OnlineBookableSeason): boolean {
+  if (season.mode === "open") return true;
+  if (season.mode === "absolute") {
+    if (season.fromYmd && ymd < season.fromYmd) return false;
+    if (season.untilYmd && ymd > season.untilYmd) return false;
+    return true;
+  }
+  return isNightInSeason(ymd, season);
+}
+
+export function isSeasonConfigured(season: OnlineBookableSeason): boolean {
+  return season.mode !== "open";
+}
+
+/** Labels for the public calendar hint. */
+export function formatOnlineBookablePeriod(season: OnlineBookableSeason): {
+  from: string;
+  until: string;
+  repeatsAnnually: boolean;
+} {
+  if (season.mode === "absolute") {
+    return {
+      from: formatSeasonDatePt(season.fromYmd),
+      until: formatSeasonDatePt(season.untilYmd),
+      repeatsAnnually: false,
+    };
+  }
+  return {
+    from: formatSeasonDayPt(season.fromMd),
+    until: formatSeasonDayPt(season.untilMd),
+    repeatsAnnually: true,
+  };
 }
 
 /** Check-in day selectable on the public calendar. */
@@ -82,9 +135,7 @@ export function isOnlineBookableCheckInDay(
   settings: ParkSettings,
   ymd: string
 ): boolean {
-  const season = getOnlineBookableSeason(settings);
-  if (!season.fromMd && !season.untilMd) return true;
-  return isNightInSeason(ymd, season);
+  return isNightBookable(ymd, getOnlineBookableSeason(settings));
 }
 
 /**
@@ -96,13 +147,12 @@ export function isOnlineBookableCheckOutDay(
   ymd: string
 ): boolean {
   const season = getOnlineBookableSeason(settings);
-  if (!season.fromMd && !season.untilMd) return true;
-  const lastNight = addCalendarDays(ymd, -1);
-  return isNightInSeason(lastNight, season);
+  if (season.mode === "open") return true;
+  return isNightBookable(addCalendarDays(ymd, -1), season);
 }
 
 /**
- * Every night of the stay (check_in .. check_out exclusive) must fall in the annual season.
+ * Every night of the stay (check_in .. check_out exclusive) must fall in the season.
  */
 export function isStayWithinOnlineBookableWindow(
   settings: ParkSettings,
@@ -110,12 +160,12 @@ export function isStayWithinOnlineBookableWindow(
   checkOut: string
 ): boolean {
   const season = getOnlineBookableSeason(settings);
-  if (!season.fromMd && !season.untilMd) return true;
+  if (season.mode === "open") return true;
   if (checkOut <= checkIn) return false;
 
   let night = checkIn;
   while (night < checkOut) {
-    if (!isNightInSeason(night, season)) return false;
+    if (!isNightBookable(night, season)) return false;
     night = addCalendarDays(night, 1);
   }
   return true;
@@ -125,6 +175,12 @@ export function formatSeasonDayPt(md: string | null): string {
   if (!md || !/^\d{2}-\d{2}$/.test(md)) return "…";
   const [mm, dd] = md.split("-");
   return `${dd}/${mm}`;
+}
+
+export function formatSeasonDatePt(ymd: string | null): string {
+  if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return "…";
+  const [yy, mm, dd] = ymd.split("-");
+  return `${dd}/${mm}/${yy}`;
 }
 
 export function isOnlineBookingOpen(settings: ParkSettings): boolean {
