@@ -5,6 +5,7 @@ import type { Locale } from "@/lib/constants";
 import { getTranslations } from "@/lib/i18n";
 import { localePath } from "@/lib/locale-path";
 import { cn } from "@/lib/utils";
+import { QrLanguageSwitcher } from "@/components/booking/qr-language-switcher";
 
 export default function GatePageContent({
   locale,
@@ -46,6 +47,8 @@ export default function GatePageContent({
           >
             {g.book_required}
           </Link>
+
+          <QrLanguageSwitcher locale={locale} path="/gate" />
         </div>
       </main>
     </div>

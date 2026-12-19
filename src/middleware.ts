@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { qrLandingLocaleRedirect } from "@/lib/accept-language";
 
 const PUBLIC_ADMIN_PATHS = new Set([
   "/admin/login",
@@ -15,6 +16,16 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = rawPathname.replace(/\/{2,}/g, "/");
     return NextResponse.redirect(url, 308);
+  }
+
+  const localizedQrPath = qrLandingLocaleRedirect(
+    rawPathname,
+    request.headers.get("accept-language")
+  );
+  if (localizedQrPath) {
+    const url = request.nextUrl.clone();
+    url.pathname = localizedQrPath;
+    return NextResponse.redirect(url, 307);
   }
 
   if (!rawPathname.startsWith("/admin")) {
