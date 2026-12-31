@@ -303,7 +303,9 @@ export function AdminReservationForm({
         ).then((res) => res.json()),
       ])
         .then(([paymentsData, lookupData]) => {
-          setPayments(paymentsData.payments ?? []);
+          if (Array.isArray(paymentsData.payments)) {
+            setPayments(paymentsData.payments);
+          }
 
           const active = lookupData.activeReservation;
           if (active) {
@@ -520,8 +522,10 @@ export function AdminReservationForm({
     const historyRes = await fetch(
       `/api/admin/client-payments?vehicle_plate=${encodeURIComponent(vehiclePlate.trim())}`
     );
-    const historyData = await historyRes.json().catch(() => ({ payments: [] }));
-    setPayments(historyData.payments ?? []);
+    const historyData = await historyRes.json().catch(() => ({}));
+    if (Array.isArray(historyData.payments)) {
+      setPayments(historyData.payments);
+    }
     setPaidCents(data.paid_cents ?? paidCents + amountCents);
     setNewPaymentEuros("");
     setNewPaymentMethod("");
@@ -824,8 +828,10 @@ export function AdminReservationForm({
       const historyRes = await fetch(
         `/api/admin/client-payments?vehicle_plate=${encodeURIComponent(vehiclePlate.trim())}`
       );
-      const historyData = await historyRes.json().catch(() => ({ payments: [] }));
-      setPayments(historyData.payments ?? []);
+      const historyData = await historyRes.json().catch(() => ({}));
+      if (Array.isArray(historyData.payments)) {
+        setPayments(historyData.payments);
+      }
     }
 
     router.refresh();
