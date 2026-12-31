@@ -105,6 +105,40 @@ export async function syncReservationPaymentState(
   return { paid_cents, payment_status };
 }
 
+const SUPABASE_PAGE_SIZE = 1000;
+
+type ReservationHistoryRow = {
+  id: string;
+  check_in: string;
+  check_out: string;
+  pitch_code: string | null;
+  vehicle_plate: string | null;
+};
+
+/** PostgREST caps a single response at 1000 rows — page until a short page. */
+async function fetchAllReservationPlates(
+  supabase: SupabaseClient
+): Promise<ReservationHistoryRow[]> {
+  const rows: ReservationHistoryRow[] = [];
+  for (let from = 0; ; from += SUPABASE_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("reservations")
+      .select("id, check_in, check_out, pitch_code, vehicle_plate")
+      .not("vehicle_plate", "is", null)
+      .order("id", { ascending: true })
+      .range(from, from + SUPABASE_PAGE_SIZE - 1);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    const page = (data ?? []) as ReservationHistoryRow[];
+    rows.push(...page);
+    if (page.length < SUPABASE_PAGE_SIZE) break;
+  }
+  return rows;
+}
+
 export async function getClientPaymentHistory(
   supabase: SupabaseClient,
   vehiclePlate: string
@@ -112,17 +146,10 @@ export async function getClientPaymentHistory(
   const plate = normalizeVehiclePlate(vehiclePlate);
   if (!plate) return [];
 
-  const { data: reservations, error: reservationsError } = await supabase
-    .from("reservations")
-    .select("id, check_in, check_out, pitch_code, vehicle_plate")
-    .not("vehicle_plate", "is", null);
-
-  if (reservationsError) {
-    throw new Error(reservationsError.message);
-  }
+  const reservations = await fetchAllReservationPlates(supabase);
 
   const reservationById = new Map(
-    (reservations ?? [])
+    reservations
       .filter(
         (reservation) => normalizeVehiclePlate(reservation.vehicle_plate ?? "") === plate
       )
